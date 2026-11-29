@@ -17,3 +17,4 @@ quote-style = "single"
 testpaths = ["tests"]
 python_files = ["tests/*.py"]
 asyncio_mode = 'auto'
+norecursedirs = ["evals"]

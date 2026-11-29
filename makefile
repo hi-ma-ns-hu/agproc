@@ -1,4 +1,4 @@
-.PHONY: install dev lint lint-fix format test
+.PHONY: install dev lint lint-fix format test harness eval
 
 # install dependencies
 install:
@@ -31,4 +31,17 @@ endif
 	pytest "$(file)::$(func)"
 else
 	pytest $(file)
+endif
+
+# interactive keyboard mode - you type as the farmer
+harness:
+	python -m evals.harness
+
+# replay the simulated-caller scenarios
+# make eval scenario=<name> to run just one
+eval:
+ifdef scenario
+	pytest tests/evals/scenarios.py -k "$(scenario)" -v -s
+else
+	pytest tests/evals/scenarios.py -v
 endif
