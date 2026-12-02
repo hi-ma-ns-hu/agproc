@@ -25,11 +25,17 @@ AgProc is a multi-channel agricultural procurement agent — it can call farmers
   - `language.py` — `VoiceLanguage`, a provider-agnostic enum wrapping pipecat's own `Language` values (not raw Sarvam wire-format strings), so the configured `VOICE_LANGUAGE` also drives *what language the LLM replies in*, not just TTS pronunciation.
   - `routers/voice.py` — the Twilio webhook endpoints (`/voice/incoming`, `/voice/outgoing`) returning TwiML that opens a `<Stream>` back to `/voice/stream`, and the `websocket` route that starts the pipeline per call.
 - **Structured JSON logging** (`utils/logging/`) — every log line is a single JSON object with per-request context (`trace_id`, `path`, `method`, ...) auto-attached via a `ContextVar`. The *same* formatter runs in every environment — dev sees exactly the same fields production would, just printed to stdout instead of shipped to a log backend.
+- **Async Postgres session** (`utils/storage/db.py`) — a SQLAlchemy async engine + session factory; `DBSession` is a FastAPI `Annotated[AsyncSession, Depends(get_db)]` dependency. Not yet consumed by any route — infrastructure in place ahead of actual persistence logic.
 - **Optional Redis cache** (`utils/storage/redis.py`) — safe no-op pattern: `redis` is never `None`, it's a stand-in object when `REDIS_URL` is unset, so callers never need to check before calling `redis.get(...)`/`redis.set(...)`. `REDIS_ENABLED` distinguishes "disabled" from a real result where that matters (e.g. health checks).
 - **OpenLLMetry / OpenTelemetry tracing** (`utils/logging/tracing.py`) — built on `traceloop-sdk`, which bundles both LLM-aware instrumentation (rich spans for OpenAI calls: prompt, tokens, cost) and generic service instrumentation (Redis, HTTP, SQL). Required — `TRACELOOP_API_ENDPOINT` has no default, so the app won't boot without an OTLP endpoint configured (see [Tracing locally](#tracing-locally)). FastAPI itself is instrumented separately via `FastAPIInstrumentor` (the one thing `traceloop-sdk` doesn't bundle).
-- **LLM client with retries** (`utils/llm/client.py`) — a lazy `AsyncOpenAI` singleton behind `get_llm_response()`, which retries transient/rate-limit/empty-parse failures with backoff and raises `LLMCallFailed` once retries are exhausted. This is what `services/agent.py` calls.
-- **Test suite** (`tests/`, pytest) — mirrors `services/` and `utils/` one-to-one; covers extraction/validation edge cases, qualification bands, prompt rendering, and the full `conversation()` turn engine with a mocked LLM.
-- **Manual conversation harness** (`evals/harness.py`) — a keyboard-driven REPL against the real `conversation()` engine (and, unless mocked, the real OpenAI API) for poking at agent behavior by hand. Prompts at startup for inbound (farmer speaks first) or outbound (agent opens with a greeting), simulating both call directions the same way `services/voice/orchestrator.py` does for real calls. `/state` dumps the claimed record and verdict at any point, `/quit` exits.
+- **LLM client with retries** (`utils/llm/client.py`) — a lazy `AsyncOpenAI` singleton behind `get_llm_response()`, which retries transient/rate-limit/empty-parse failures with backoff and raises `LLMCallFailed` once retries are exhausted. Generic over the expected response model (`get_llm_response[T: BaseModel](...) -> T | ParsedChatCompletionMessage[T]`), so callers get back their own typed model, not a loosely-typed blob. This is what `services/agent.py` calls.
+- **Test suite** (`tests/`, pytest) — mirrors `services/` (including `services/voice/`), `routers/`, `utils/`, and the top-level `app.py`/`config.py`, one-to-one; covers extraction/validation edge cases, qualification bands, prompt rendering, the Twilio webhook/websocket routes, and the full `conversation()` turn engine and `ConversationBridge`, all with a mocked LLM/transport.
+- **Simulated-caller eval harness** (`evals/`, `tests/evals/`) — drives the *real* `ConversationBridge` (same object production voice calls use) with synthetic text turns instead of real audio/STT/TTS, so both modes below exercise the orchestrator layer, not just `conversation()` in isolation:
+  - `evals/driver.py` — the shared mechanics (`run_call()`): builds one `ConversationBridge`, feeds it turns, captures its `TextFrame`/`EndFrame` output, returns the final `ConversationState` + transcript. The source of "the next farmer line" is pluggable (`Caller` protocol) — a human typing (`HumanCaller`) or an LLM playing a persona (`PersonaCaller`).
+  - `evals/harness.py` — `python -m evals.harness` / `make harness`: the keyboard-driven mode, you type as the farmer. `/state` dumps the claimed record and verdict anytime, `/quit` exits. Calls the real OpenAI API.
+  - `evals/scenarios.py` — a handful of reusable personas (impatient, skeptical, confused-first-timer, straightforward) and a `SCENARIOS` list pairing each with a goal (the ground-truth facts) and a `check(state)` assertion against the final `ConversationState` — happy paths, crop/grade confirmation detours, and DECLINE/FORWARD outcomes.
+  - `tests/evals/scenarios.py` — a pytest wrapper that replays every `SCENARIOS` entry through `PersonaCaller`/`run_call()` and asserts its `check`. Real, non-deterministic, costs real money — kept out of `make test`/CI via `pyproject.toml`'s `norecursedirs`, run explicitly with `make eval` (or `make eval scenario=<name>` for one).
+- **Type checking** (`pyright`, `make typecheck`) — `typeCheckingMode = "standard"` in `pyproject.toml`'s `[tool.pyright]`. A couple of known false positives (pydantic-settings' runtime-only required fields, a pipecat stub gap on `vad_analyzer`) are suppressed inline with `# pyright: ignore[...]` and a one-line reason rather than loosened globally.
 - **Ruff** (`pyproject.toml`) for lint + format — configured to match this codebase's existing style (2-space indent, single quotes), not Ruff's Black-compatible defaults.
 
 ---
@@ -60,21 +66,28 @@ agproc/
 │   │   ├── provider.py                          # builds Sarvam STT/TTS + Silero VAD per call
 │   │   └── language.py                           # VoiceLanguage enum (pipecat Language, not raw Sarvam codes)
 │   └── __init__.py                          # re-exports the package's public API
-├── evals/
-│   └── harness.py               # keyboard REPL for manually driving conversation()
-├── tests/                       # pytest suite, mirrors services/ and utils/
+├── evals/                        # simulated-caller eval harness
+│   ├── harness.py                  # python -m evals.harness / make harness — keyboard mode
+│   ├── driver.py                    # run_call() — shared ConversationBridge-driving loop
+│   └── scenarios.py                  # personas + SCENARIOS, replayed by tests/evals/scenarios.py
+├── tests/                       # pytest suite, mirrors services/, routers/, utils/, app.py, config.py
+│   ├── routers/
 │   ├── services/
-│   └── utils/
+│   │   └── voice/
+│   ├── utils/
+│   └── evals/
+│       └── scenarios.py            # pytest wrapper for evals/scenarios.py's SCENARIOS (make eval)
 ├── utils/
 │   ├── llm/
 │   │   └── client.py             # AsyncOpenAI singleton + get_llm_response() with retry/backoff
 │   ├── storage/
-│   │   └── redis.py               # shared async Redis pool, no-op when REDIS_URL unset
+│   │   ├── db.py                  # async SQLAlchemy engine/session, DBSession dependency
+│   │   └── redis.py                # shared async Redis pool, no-op when REDIS_URL unset
 │   └── logging/
 │       ├── __init__.py             # JSON logging, per-request context binding
 │       └── tracing.py               # OpenLLMetry/OTel init, no-op when unconfigured
-├── pyproject.toml             # Ruff lint/format config + pytest config
-├── makefile                    # install / dev / lint / lint-fix / format / test
+├── pyproject.toml             # Ruff lint/format config, pytest config, pyright config
+├── makefile                    # install / dev / lint / lint-fix / format / typecheck / test / harness / eval
 ├── requirements.txt
 └── .env.example
 ```
@@ -115,25 +128,37 @@ make dev              # uvicorn app:app --port 5000 --reload
 
 ### Trying the conversation agent by hand
 ```bash
-python -m evals.harness
+make harness
 ```
 Prompts for inbound vs. outbound at startup, then type as the farmer; `/state` dumps the claimed
-record and verdict at any point, `/quit` exits. This calls the real OpenAI API (no mocking), so it
-needs `OPENAI_API_KEY` set. The harness drives the `voice` channel; pass `channel='messaging'` to
-`conversation()` directly to exercise the other one.
+record and verdict at any point, `/quit` exits. Drives the real `ConversationBridge` (the same
+object `services/voice/orchestrator.py` uses for live calls), so this exercises the orchestrator
+layer, not just `conversation()` in isolation. Calls the real OpenAI API (no mocking), so it needs
+`OPENAI_API_KEY` set. Pass `channel='messaging'` to `conversation()` directly to exercise that
+channel instead — the bridge itself is voice-only.
+
+### Replaying simulated-caller scenarios
+```bash
+make eval                           # all scenarios in evals/scenarios.py
+make eval scenario=forward_standing_crop  # just one (substring match)
+```
+Each scenario drives the same `ConversationBridge` as the harness above, but with an LLM playing
+the farmer persona instead of a human, then asserts an outcome (verdict, a claimed field, an offer
+made) against the final state. Also calls the real OpenAI API — not run as part of `make test`/CI.
 
 ### Testing
 ```bash
-make test                                    # pytest
+make test                                    # pytest (tests/evals/ excluded — see above)
 make test file=tests/services/agent.py       # one file
 make test file=tests/services/agent.py func=test_turn_applies_extracted_updates  # one test
 ```
 
-### Linting / formatting
+### Linting / formatting / type checking
 ```bash
-make lint       # ruff check .
-make lint-fix   # ruff check . --fix
-make format     # ruff format .
+make lint        # ruff check .
+make lint-fix    # ruff check . --fix
+make format      # ruff format .
+make typecheck   # pyright
 ```
 
 ---
@@ -218,8 +243,6 @@ and the Media Stream websocket, so a tunnel is required even for local testing:
 A few things were deliberately left out rather than half-configured — add them when there's
 actual code that needs them, not before:
 
-- **Type checking** (pyright/mypy) — worth adding once `routers/` has real logic with
-  non-trivial data shapes to check. Ruff does not type-check.
 - **Messaging channel routes** — the `voice` channel is wired end-to-end (`routers/voice.py`,
   Twilio + pipecat); `messaging` only exists as a code path in `services/prompt.py`'s
   `CHANNEL_CONTEXT` and isn't connected to any actual messaging provider (WhatsApp, SMS, ...) yet.
