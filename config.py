@@ -16,6 +16,7 @@ from typing import Literal
 from dotenv import load_dotenv
 from pydantic import computed_field
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
 load_dotenv()
 
 
@@ -63,7 +64,7 @@ class Settings(BaseSettings):
 
 @lru_cache
 def get_settings() -> Settings:
-  return Settings()
+  return Settings()  # pyright: ignore[reportCallIssue]
 
 
 settings = get_settings()

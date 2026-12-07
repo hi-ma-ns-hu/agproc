@@ -71,24 +71,14 @@ SCENARIOS = [
     name='crop_confirmation_then_decline_offer',
     direction='inbound',
     persona=CONFUSED_FIRST_TIMER,
-    goal=(
-      'You have mango to sell, about 30 quintal. If the agent asks you to confirm that you said '
-      '"mango", say yes, that is right. If the agent then tells you they do not buy mango and offers '
-      'something else instead (like wheat or onion), politely say you do not have those, and that you are '
-      'done for now.'
-    ),
+    goal=('You have mango to sell, about 30 quintal. If the agent asks you to confirm that you said "mango", say yes, that is right. If the agent then tells you they do not buy mango and offers something else instead (like wheat or onion), politely say you do not have those, and that you are done for now.'),
     check=_check_crop_confirmation_then_decline_offer,
   ),
   Scenario(
     name='grade_confirmation_then_nearest_offer',
     direction='inbound',
     persona=STRAIGHTFORWARD,
-    goal=(
-      'You have onion to sell: about 15 quintal, already harvested, at your farm near Nashik. You call the '
-      'grade "A grade" (that is just what you call it) and you are asking exactly ₹2150 per quintal. If the '
-      'agent asks you to confirm the grade, reaffirm "A grade" exactly - do not switch to one of the grade '
-      'names the agent lists. State the price plainly and exactly once, with the unit, when asked.'
-    ),
+    goal=('You have onion to sell: about 15 quintal, already harvested, at your farm near Nashik. You call the grade "A grade" (that is just what you call it) and you are asking exactly ₹2150 per quintal. If the agent asks you to confirm the grade, reaffirm "A grade" exactly - do not switch to one of the grade names the agent lists. State the price plainly and exactly once, with the unit, when asked.'),
     check=_check_grade_confirmation_then_nearest_offer,
   ),
   Scenario(

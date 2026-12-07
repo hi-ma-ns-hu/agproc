@@ -55,6 +55,7 @@ def apply_update(record: ClaimedRecord, update: ExtractedField, turn: int, crop_
     logger.info('update.rejected', turn=turn, field=update.field, value=update.value, reason='grade not allowed for ungraded crop')
     return False, 'Grade not allowed for ungraded crop'
 
+  reason: str | None = None
   if update.field in ('quantity', 'price'):
     value = _validate_measure(update.value, update.field)
     if value is None:
@@ -77,8 +78,8 @@ def apply_update(record: ClaimedRecord, update: ExtractedField, turn: int, crop_
   return True, None
 
 
-def apply_updates(record: ClaimedRecord, updates: list[ExtractedField], turn: int, crop_config: dict | None = None) -> tuple[int, list[str]]:
-  """Apply a batch of updates, return (count_applied, rejected_field_names) so that the caller can reask the model about the rejected fields."""
+def apply_updates(record: ClaimedRecord, updates: list[ExtractedField], turn: int, crop_config: dict | None = None) -> tuple[int, list[tuple[str, str]]]:
+  """Apply a batch of updates, return (count_applied, rejected_fields) - (field_name, reason) pairs, so the caller can reask the model about each rejected field."""
   applied, rejected = 0, []
   for update in updates:
     ok, reason = apply_update(record, update, turn, crop_config)

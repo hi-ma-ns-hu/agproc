@@ -1,7 +1,9 @@
 import asyncio
 import time
+from typing import overload
 
 from openai import APIError, APITimeoutError, AsyncOpenAI, ContentFilterFinishReasonError, LengthFinishReasonError, RateLimitError
+from openai.types.chat import ParsedChatCompletionMessage
 from pydantic import BaseModel, ValidationError
 
 from config import settings
@@ -24,7 +26,15 @@ class LLMCallFailed(Exception):
   """Raised when a LLM call fails."""
 
 
-async def get_llm_response(messages: list[dict], response_model: type[BaseModel], tools: list[dict] | None = None, model: str | None = None, temperature: float = 0, max_retries=2):
+@overload
+async def get_llm_response[T: BaseModel](messages: list[dict], response_model: type[T], tools: None = None, model: str | None = None, temperature: float = 0, max_retries: int = 2) -> T: ...
+
+
+@overload
+async def get_llm_response[T: BaseModel](messages: list[dict], response_model: type[T], tools: list[dict] | None, model: str | None = None, temperature: float = 0, max_retries: int = 2) -> T | ParsedChatCompletionMessage[T]: ...
+
+
+async def get_llm_response(messages: list[dict], response_model: type[BaseModel], tools: list[dict] | None = None, model: str | None = None, temperature: float = 0, max_retries: int = 2) -> BaseModel | ParsedChatCompletionMessage[BaseModel]:
   """
   Call the LLM and get back either:
     - a validated response_model instance (no tools requested, or tools

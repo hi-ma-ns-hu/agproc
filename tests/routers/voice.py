@@ -1,6 +1,8 @@
+from typing import cast
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
+from fastapi import WebSocket
 
 from routers.voice import incoming_call, outgoing_call, voice_stream
 
@@ -43,6 +45,7 @@ async def test_incoming_call_returns_twiml_without_direction_parameter():
   response = await incoming_call()
 
   assert response.media_type == 'application/xml'
+  assert isinstance(response.body, bytes)
   body = response.body.decode()
   assert '<Stream' in body
   assert '<Parameter' not in body
@@ -52,6 +55,7 @@ async def test_outgoing_call_returns_twiml_with_outbound_direction_parameter():
   response = await outgoing_call()
 
   assert response.media_type == 'application/xml'
+  assert isinstance(response.body, bytes)
   body = response.body.decode()
   assert '<Stream' in body
   assert '<Parameter name="direction" value="outbound"/>' in body
@@ -74,7 +78,7 @@ async def test_voice_stream_starts_pipeline_with_call_sid_and_default_direction(
     patch('routers.voice.bind_context') as mock_bind,
     patch('routers.voice.clear_context') as mock_clear,
   ):
-    await voice_stream(ws)
+    await voice_stream(cast(WebSocket, ws))
 
   assert ws.accepted is True
   mock_run_pipeline.assert_called_once()
@@ -97,7 +101,7 @@ async def test_voice_stream_respects_outbound_direction_custom_parameter():
     patch('routers.voice.bind_context') as mock_bind,
     patch('routers.voice.clear_context'),
   ):
-    await voice_stream(ws)
+    await voice_stream(cast(WebSocket, ws))
 
   assert mock_run_pipeline.call_args.args[4] == 'outbound'
   mock_bind.assert_called_once_with(conversation_id=REAL_START_EVENT['start']['callSid'], channel='voice', direction='outbound')
@@ -115,6 +119,6 @@ async def test_voice_stream_clears_context_even_if_pipeline_raises():
     patch('routers.voice.clear_context') as mock_clear,
   ):
     with pytest.raises(RuntimeError, match='boom'):
-      await voice_stream(ws)
+      await voice_stream(cast(WebSocket, ws))
 
   mock_clear.assert_called_once()

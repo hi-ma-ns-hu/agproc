@@ -1,6 +1,8 @@
 import json
 import re
 
+from pydantic import BaseModel
+
 from config import settings
 from utils import LLMCallFailed, get_llm_response, get_logger, get_tracer
 
@@ -42,7 +44,7 @@ def _execute_tool(name: str, args: dict, refdata: dict) -> str:
   return f'Unknown tool: {name}'
 
 
-async def _resolve_tool_calls(message, messages: list[dict], refdata: dict, state: ConversationState, turn_num: int, output_cls: type = ReplyOutput):
+async def _resolve_tool_calls[T: BaseModel](message, messages: list[dict], refdata: dict, state: ConversationState, turn_num: int, output_cls: type[T] = ReplyOutput) -> T:
   """
   Execute the tool(s) the model requested. Only the tool's result gets persisted to state.history, as plain content.
   """
@@ -125,7 +127,7 @@ async def conversation(input: str, state: ConversationState, channel: str = 'voi
       return {'reply': confirm_output.reply, 'state': state, 'done': False}
 
     grade_value = state.claimed.grade.value
-    if grade_value and crop_config is not None and 'grades' in crop_config and grade_value not in crop_config['grades'] and not state.qualification.is_decided() and state.claimed.grade.confirmation_asked != grade_value:
+    if crop_value is not None and grade_value and crop_config is not None and 'grades' in crop_config and grade_value not in crop_config['grades'] and not state.qualification.is_decided() and state.claimed.grade.confirmation_asked != grade_value:
       state.claimed.grade.confirmation_asked = grade_value
       state.extras.grade_nearest_offer_made = False
       confirm_prompt = build_grade_confirmation_prompt(channel=channel, crop=crop_value, grade=grade_value, valid_grades=list(crop_config['grades']), farmer_input=input)
@@ -151,7 +153,7 @@ async def conversation(input: str, state: ConversationState, channel: str = 'voi
 
     unmatched_grade_decline = qualified and crop_config is not None and 'grades' in crop_config and grade_value is not None and grade_value not in crop_config['grades'] and state.qualification.verdict == Verdict.DECLINE
     nearest_grade = None
-    if unmatched_grade_decline and not state.extras.grade_nearest_offer_made and not state.claimed.price.needs_confirmation():
+    if unmatched_grade_decline and crop_config is not None and not state.extras.grade_nearest_offer_made and not state.claimed.price.needs_confirmation():
       price_measure = state.claimed.price.value
       if price_measure is not None and price_measure.value is not None:
         nearest_grade = nearest_grade_by_price(crop_config['grades'], price_measure.value)
@@ -171,10 +173,12 @@ async def conversation(input: str, state: ConversationState, channel: str = 'voi
     # --- NLG: reply generation, full transcript, record already updated above ---
     unconfirmed_fields = unconfirmed(state.claimed, crop_config) if crop_config else list()
     reply_prompt = build_system_prompt(channel=channel, refdata=refdata, state=state, unconfirmed_fields=unconfirmed_fields, is_opening_turn=is_opening_turn)
-    if offer_alternative:
+    if offer_alternative and crop_value is not None:
       reply_prompt += build_crop_decline_offer_instruction(crop_value, refdata)
-    elif offer_nearest_grade:
+    elif offer_nearest_grade and crop_value is not None and grade_value is not None and nearest_grade is not None and crop_config is not None:
       reply_prompt += build_grade_nearest_offer_instruction(crop_value, grade_value, nearest_grade, crop_config)
+    elif offer_nearest_grade:
+      logger.error('turn.nearest_grade_offer_invariant_broken', turn=turn_num, crop=crop_value, grade=grade_value)
     elif qualified and done:
       reply_prompt += CLOSING_INSTRUCTION
 

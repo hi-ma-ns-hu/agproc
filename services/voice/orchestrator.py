@@ -79,8 +79,7 @@ async def run_conversation_pipeline(transport, conversation, build_state, conver
 
   task = PipelineWorker(
     pipeline,
-    params=PipelineParams(vad_analyzer=SileroVADAnalyzer(), enable_metrics=True),
-    conversation_id=conversation_id,
+    params=PipelineParams(vad_analyzer=SileroVADAnalyzer(), enable_metrics=True),  # pyright: ignore[reportCallIssue] - pipecat's stubs omit vad_analyzer
     enable_tracing=True,
     observers=[error_observer, startup_observer, latency_observer],
   )
@@ -124,6 +123,7 @@ async def run_conversation_pipeline(transport, conversation, build_state, conver
     _first_bot_speech_histogram.record(latency_seconds * 1000, {'direction': direction})
 
   if task.turn_tracking_observer:
+
     @task.turn_tracking_observer.event_handler('on_turn_ended')
     async def on_turn_ended(observer, turn_number, duration_secs, was_interrupted):
       logger.info('voice.turn_ended', turn=turn_number, duration_ms=round(duration_secs * 1000), interrupted=was_interrupted)

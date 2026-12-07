@@ -45,8 +45,8 @@ async def voice_stream(websocket: WebSocket):
   start_data = start_data['start']
   call_sid = start_data['callSid']
   direction = start_data.get('customParameters', {}).get('direction', 'inbound')
-  
-  transport = FastAPIWebsocketTransport(websocket, params=FastAPIWebsocketParams(audio_in_enabled=True, audio_out_enabled=True, vad_analyzer=SileroVADAnalyzer(), serializer=TwilioFrameSerializer(stream_sid=start_data['streamSid'], call_sid=call_sid, account_sid=start_data['accountSid'], auth_token=settings.TWILIO_AUTH_TOKEN)))
+
+  transport = FastAPIWebsocketTransport(websocket, params=FastAPIWebsocketParams(audio_in_enabled=True, audio_out_enabled=True, vad_analyzer=SileroVADAnalyzer(), serializer=TwilioFrameSerializer(stream_sid=start_data['streamSid'], call_sid=call_sid, account_sid=start_data['accountSid'], auth_token=settings.TWILIO_AUTH_TOKEN)))  # pyright: ignore[reportCallIssue] - pipecat's stubs omit vad_analyzer; verified working on real calls
 
   bind_context(conversation_id=call_sid, channel='voice', direction=direction)
   logger.info('call.start', conversation_id=call_sid, direction=direction)

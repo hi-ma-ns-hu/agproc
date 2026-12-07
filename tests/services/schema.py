@@ -75,6 +75,7 @@ def test_decide_carries_optional_price():
   q.decide(Verdict.NEGOTIATE, 'asking above reference', price=band)
   assert q.price is band
 
+
 def test_reset_wipes_stale_fields_from_the_old_crop():
   record = ClaimedRecord()
   record.quantity.update(Measure(30, 'quintal'), Confidence.HIGH, turn=2)

@@ -14,7 +14,7 @@ from .tracing import get_meter, get_tracer, init_tracing
 
 # ── Per-request context (async-safe via ContextVar) ───────────────────────────
 
-_log_context: ContextVar[dict[str, Any] | None] = ContextVar('log_context', default=None)
+_log_context: ContextVar[dict[str, Any]] = ContextVar('log_context')
 
 
 def bind_context(**fields: Any) -> None:

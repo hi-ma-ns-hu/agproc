@@ -1,4 +1,5 @@
 import asyncio
+from collections.abc import Callable
 from unittest.mock import AsyncMock, MagicMock, patch
 
 from pipecat.frames.frames import EndFrame, TextFrame, TranscriptionFrame
@@ -105,7 +106,7 @@ class _FakeTransport:
   def __init__(self, input_processor: FrameProcessor, output_processor: FrameProcessor):
     self._input = input_processor
     self._output = output_processor
-    self.handlers: dict[str, object] = {}
+    self.handlers: dict[str, Callable] = {}
 
   def input(self):
     return self._input

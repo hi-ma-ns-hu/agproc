@@ -12,6 +12,7 @@ _PERSONA_MODEL = 'gpt-4o-mini'  # cheap - this plays the test double, not the sy
 
 class CallerTurn(BaseModel):
   """One line from a real person, and whether they're done talking."""
+
   message: str = ''
   hang_up: bool = False
 
@@ -22,6 +23,7 @@ class Caller(Protocol):
 
 class HumanCaller:
   """A real person types the farmer's lines. /quit hangs up; /state is intercepted by run_call() itself, before it ever reaches here."""
+
   async def next_line(self, transcript: list[str]) -> CallerTurn:
     while True:
       text = input('\n[farmer] ').strip()
@@ -39,15 +41,7 @@ class PersonaCaller:
     self.goal = goal
 
   async def next_line(self, transcript: list[str]) -> CallerTurn:
-    system_prompt = (
-      f'{self.persona}\n\n'
-      f'Your situation: {self.goal}\n\n'
-      'You are playing the FARMER side of a phone call with a produce-buying agent. Below is the call '
-      "transcript so far. Respond with only your next spoken line as the farmer - natural, conversational, "
-      "reacting to what the agent just said, not reciting your whole situation at once or repeating its exact "
-      "phrasing. Set hang_up=true once the call has run its natural course (you got a clear answer, you were "
-      'declined, or there is nothing left to usefully say) instead of writing a closing line as the message.'
-    )
+    system_prompt = f'{self.persona}\n\nYour situation: {self.goal}\n\nYou are playing the FARMER side of a phone call with a produce-buying agent. Below is the call transcript so far. Respond with only your next spoken line as the farmer - natural, conversational, reacting to what the agent just said, not reciting your whole situation at once or repeating its exact phrasing. Set hang_up=true once the call has run its natural course (you got a clear answer, you were declined, or there is nothing left to usefully say) instead of writing a closing line as the message.'
     transcript_text = '\n'.join(transcript) if transcript else '(the call has just connected - nothing said yet)'
     messages = [
       {'role': 'system', 'content': system_prompt},
@@ -69,7 +63,7 @@ async def run_call(caller: Caller, direction: str, conversation_id: str, interac
   bridge = ConversationBridge(conversation, build_conversation_state, conversation_id, direction)
   captured: list[Any] = []
 
-  async def _capture(frame: Any, frame_direction: FrameDirection | None = None) -> None:
+  async def _capture(frame: Any, direction: FrameDirection = FrameDirection.DOWNSTREAM) -> None:
     captured.append(frame)
 
   bridge.push_frame = _capture

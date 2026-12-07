@@ -18,3 +18,11 @@ testpaths = ["tests"]
 python_files = ["tests/*.py"]
 asyncio_mode = 'auto'
 norecursedirs = ["evals"]
+
+[tool.pyright]
+include = ["."]
+exclude = ["**/__pycache__", "venv", "logs", ".pytest_cache", ".ruff_cache"]
+venvPath = "."
+venv = "venv"
+pythonVersion = "3.14"
+typeCheckingMode = "standard"

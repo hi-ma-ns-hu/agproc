@@ -1,4 +1,4 @@
-.PHONY: install dev lint lint-fix format test harness eval
+.PHONY: install dev lint lint-fix format test harness eval typecheck
 
 # install dependencies
 install:
@@ -19,6 +19,9 @@ lint-fix:
 # auto-format the codebase
 format:
 	ruff format .
+
+typecheck:
+	pyright
 
 # make test
 # make test file=file_path

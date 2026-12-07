@@ -191,6 +191,7 @@ def test_crop_state_rejects_paraphrase():
     rec = ClaimedRecord()
     ok, reason = apply_update(rec, ExtractedField(field='crop_state', value=bad_value, confidence='high'), turn=1)
     assert ok is False
+    assert reason is not None
     assert 'Valid states are' in reason
 
 

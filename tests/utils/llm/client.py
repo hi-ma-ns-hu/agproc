@@ -30,6 +30,7 @@ async def test_succeeds_on_first_attempt_no_retry_needed():
   with patch('utils.llm.client.get_llm_client', return_value=fake_client):
     result = await get_llm_response([{'role': 'user', 'content': 'hi'}], DummyOutput)
 
+  assert isinstance(result, DummyOutput)
   assert result.reply == 'hi'
   assert fake_client.beta.chat.completions.parse.call_count == 1
 
@@ -46,6 +47,7 @@ async def test_retries_after_transient_error_then_succeeds():
     with patch('asyncio.sleep', new=AsyncMock()):  # skip real backoff delay in tests
       result = await get_llm_response([{'role': 'user', 'content': 'hi'}], DummyOutput)
 
+  assert isinstance(result, DummyOutput)
   assert result.reply == 'recovered'
   assert fake_client.beta.chat.completions.parse.call_count == 2
 
@@ -75,6 +77,7 @@ async def test_retries_on_empty_parsed_response():
     with patch('asyncio.sleep', new=AsyncMock()):
       result = await get_llm_response([{'role': 'user', 'content': 'hi'}], DummyOutput)
 
+  assert isinstance(result, DummyOutput)
   assert result.reply == 'ok now'
   assert fake_client.beta.chat.completions.parse.call_count == 2
 
@@ -117,6 +120,7 @@ async def test_retries_after_content_filter_then_succeeds():
     with patch('asyncio.sleep', new=AsyncMock()):
       result = await get_llm_response([{'role': 'user', 'content': 'hi'}], DummyOutput)
 
+  assert isinstance(result, DummyOutput)
   assert result.reply == 'recovered'
   assert fake_client.beta.chat.completions.parse.call_count == 2
 

@@ -39,6 +39,7 @@ def test_unlisted_crop_declines():
   rec = create_record(crop='dragonfruit', price=1)
   q = qualify(rec, REFDATA)
   assert q.verdict is Verdict.DECLINE
+  assert q.reason is not None
   assert 'dragonfruit' in q.reason
 
 
@@ -47,6 +48,7 @@ def test_quantity_below_crop_minimum_declines():
   rec = create_record(crop='wheat', quantity=15)
   q = qualify(rec, REFDATA)
   assert q.verdict is Verdict.DECLINE
+  assert q.reason is not None
   assert 'minimum' in q.reason
 
 
@@ -69,6 +71,7 @@ def test_standing_crop_is_forward():
   rec = create_record(crop='wheat', crop_state=CropState.STANDING)
   q = qualify(rec, REFDATA)
   assert q.verdict is Verdict.FORWARD
+  assert q.reason is not None
   assert 'standing' in q.reason
 
 
@@ -83,6 +86,7 @@ def test_ungraded_crop_ask_at_reference_negotiates():
   rec = create_record(crop='wheat', price=2450)
   q = qualify(rec, REFDATA)
   assert q.verdict is Verdict.NEGOTIATE
+  assert q.price is not None
   assert q.price.value == 2450
 
 
@@ -96,6 +100,7 @@ def test_ungraded_crop_ask_beyond_margin_declines():
   rec = create_record(crop='wheat', price=2600)
   q = qualify(rec, REFDATA)
   assert q.verdict is Verdict.DECLINE
+  assert q.reason is not None
   assert 'market band' in q.reason
 
 
@@ -104,6 +109,7 @@ def test_graded_crop_ask_at_grade_reference_negotiates():
   rec = create_record(crop='onion', grade='mota', price=2000)
   q = qualify(rec, REFDATA)
   assert q.verdict is Verdict.NEGOTIATE
+  assert q.price is not None
   assert q.price.value == 2000
 
 
