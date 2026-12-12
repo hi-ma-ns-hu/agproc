@@ -129,7 +129,7 @@ def _add_trace_middleware(app: FastAPI) -> None:
 # app factory
 def create_app() -> FastAPI:
   app = FastAPI(title='AgProc', version='0.1.0', lifespan=lifespan, docs_url='/docs' if settings.IS_DEVELOPMENT else None, redoc_url=None)
-  FastAPIInstrumentor.instrument_app(app)
+  FastAPIInstrumentor.instrument_app(app, exclude_spans=['receive', 'send'])
   _add_trace_middleware(app)
   _add_health_routes(app)
   _add_api_routes(app)

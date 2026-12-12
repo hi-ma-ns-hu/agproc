@@ -66,6 +66,20 @@ async def test_turn_appends_to_history():
   assert history[1].content == 'Sure, tell me more.'
 
 
+async def test_turn_logs_full_post_turn_state():
+  with _mock_llm(_ext(ExtractedField(field='crop', value='wheat', confidence='high')), _reply('Got it - wheat.')), patch('services.agent.logger') as mock_logger:
+    await conversation('I have wheat to sell', ConversationState())
+
+  state_calls = [c for c in mock_logger.info.call_args_list if c.args[0] == 'turn.state']
+  assert len(state_calls) == 1
+  assert state_calls[0].kwargs['turn'] == 1
+  snapshot = state_calls[0].kwargs['state']
+  assert snapshot['claimed']['crop'] == {'value': 'wheat', 'confidence': 'high', 'turn': 1, 'confirmation_asked': None}
+  assert snapshot['qualification']['verdict'] == 'incomplete'
+  assert snapshot['meta']['turn_count'] == 1
+  assert 'history' not in snapshot
+
+
 async def test_turn_increments_turn_count():
   with _mock_llm(_ext(), _reply('ok'), _ext(), _reply('ok again')):
     state = ConversationState()

@@ -1,5 +1,7 @@
 import json
 import re
+from dataclasses import asdict
+from enum import Enum
 
 from pydantic import BaseModel
 
@@ -65,6 +67,23 @@ async def _resolve_tool_calls[T: BaseModel](message, messages: list[dict], refda
 
 
 async def conversation(input: str, state: ConversationState, channel: str = 'voice', is_opening_turn: bool = False) -> dict:
+  result = await _conversation(input, state, channel, is_opening_turn)
+  logger.info('turn.state', turn=state.meta.turn_count, state=_state_snapshot(result['state']))
+  return result
+
+
+def _state_snapshot(state: ConversationState) -> dict:
+  """Full post-turn state for the turn.state log event. History is dropped - the transcript is already in turn.input/turn.reply, and repeating it every turn grows the log quadratically."""
+
+  def enum_values(items: list[tuple[str, object]]) -> dict:
+    return {k: (v.value if isinstance(v, Enum) else v) for k, v in items}
+
+  snapshot = asdict(state, dict_factory=enum_values)
+  snapshot.pop('history')
+  return snapshot
+
+
+async def _conversation(input: str, state: ConversationState, channel: str, is_opening_turn: bool) -> dict:
   """
   One turn of the conversation, split into two calls with different inputs:
     - NLU (extraction): sees only the current record snapshot + the last thing we said + this one message. It decides `updates`. Deliberately NOT given the full transcript, so it can't silently re-derive/re-judge a field's confidence by re-reading old turns it wasn't asked about this turn - it only has this turn's message to go on.
