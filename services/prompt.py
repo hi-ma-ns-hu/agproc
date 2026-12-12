@@ -11,6 +11,9 @@ CHANNEL_CONTEXT = {
 SYSTEM_PROMPT_TEMPLATE = """
 You are a procurement agent for a produce buying operation. {channel_context} {language_context}
 
+## This turn
+{opening_context}
+
 ## Your goal
 Have a natural conversation to learn about a lot of produce the farmer may be selling, and gather enough detail for us to decide whether it's worth pursuing.
 You are NOT filling out a form — do not ask questions in a fixed order or read a checklist. Let the farmer talk naturally; ask about whatever is still unclear, in whatever order fits the conversation.
@@ -318,7 +321,7 @@ def render_rejected(rejected: list[tuple[str, str]]) -> str:
   return f'IMPORTANT: the farmer\'s last answer for {field} could NOT be recorded — {reason} This OVERRIDES the "don\'t ask again" rule above for this field only.{tail}\nYour `reply` text this turn MUST contain an actual question asking the farmer to restate {field} in a way you can record (e.g. state the exact number and a real unit like kg, quintal, or tonne — not a container like "bags" or "sacks").\nDo NOT put {field} in `updates` again unless the farmer states a genuinely new, valid value THIS turn — do not resubmit the old rejected value, and do not silently accept or acknowledge it as if it were fine. Do not move on to any other field until {field} is resolved.\nDo NOT state, guess, or imply any specific number or converted value for {field} in your `reply` (e.g. do not say "so that\'s 25 quintal" or anything similar) — {field} is NOT known in any unit yet, you only have an unusable value. Your reply must ask for the unit plainly, without asserting a number.'
 
 
-def _render_opening(initiated_by: str, is_opening_turn: bool) -> str:
+def _render_opening(initiated_by: ConversationInitiator, is_opening_turn: bool) -> str:
   if is_opening_turn and initiated_by == ConversationInitiator.US:
     return "This is the very first thing you say — the farmer has not spoken yet. Open with a brief, friendly greeting: who you are, that you're calling about produce they may have to sell. Keep it short."
   return '(not the opening turn — respond normally to what the farmer said)'
@@ -355,4 +358,4 @@ def build_system_prompt(channel: str, refdata: dict, state: ConversationState, u
   """
   verdict_context = render_verdict(state) if state.qualification.is_decided() else ''
   language_context = _render_language_instruction(VoiceLanguage(settings.VOICE_LANGUAGE)) if channel == 'voice' else ''
-  return SYSTEM_PROMPT_TEMPLATE.format(channel_context=CHANNEL_CONTEXT[channel], language_context=language_context, refdata_context=render_refdata(refdata), verdict_context=verdict_context or '(no decision yet — continue gathering information)', unconfirmed_context=_render_unconfirmed(unconfirmed_fields or []), rejected_context=render_rejected(state.extras.rejected_fields or []), opening_context=_render_opening(state.meta.initiated_by.value, is_opening_turn))
+  return SYSTEM_PROMPT_TEMPLATE.format(channel_context=CHANNEL_CONTEXT[channel], language_context=language_context, refdata_context=render_refdata(refdata), verdict_context=verdict_context or '(no decision yet — continue gathering information)', unconfirmed_context=_render_unconfirmed(unconfirmed_fields or []), rejected_context=render_rejected(state.extras.rejected_fields or []), opening_context=_render_opening(state.meta.initiated_by, is_opening_turn))

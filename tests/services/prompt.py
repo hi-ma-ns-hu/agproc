@@ -1,4 +1,4 @@
-from services import CLOSING_INSTRUCTION, ConversationState, Measure, Verdict, build_system_prompt, render_refdata, render_verdict
+from services import CLOSING_INSTRUCTION, ConversationInitiator, ConversationState, Measure, Verdict, build_system_prompt, render_refdata, render_verdict
 
 EMPTY_REFDATA: dict = {}
 
@@ -129,3 +129,25 @@ def test_render_refdata_graded_crop_shows_per_grade_prices_with_unit():
   assert 'super' in text and '2200' in text
   assert 'mota' in text and '2000' in text
   assert '₹/quintal' in text
+
+
+def test_outbound_opening_turn_includes_opening_instruction():
+  state = ConversationState()
+  state.meta.initiated_by = ConversationInitiator.US
+  prompt = build_system_prompt('voice', refdata=EMPTY_REFDATA, state=state, is_opening_turn=True)
+  assert 'the farmer has not spoken yet' in prompt
+
+
+def test_inbound_opening_turn_has_no_opening_instruction():
+  state = ConversationState()
+  state.meta.initiated_by = ConversationInitiator.THEM
+  prompt = build_system_prompt('voice', refdata=EMPTY_REFDATA, state=state, is_opening_turn=True)
+  assert 'the farmer has not spoken yet' not in prompt
+  assert 'not the opening turn' in prompt
+
+
+def test_later_outbound_turn_has_no_opening_instruction():
+  state = ConversationState()
+  state.meta.initiated_by = ConversationInitiator.US
+  prompt = build_system_prompt('voice', refdata=EMPTY_REFDATA, state=state, is_opening_turn=False)
+  assert 'the farmer has not spoken yet' not in prompt

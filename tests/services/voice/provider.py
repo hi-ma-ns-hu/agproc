@@ -11,8 +11,13 @@ def test_stt_service_uses_configured_language():
       mock_settings.STT_MODEL = 'saaras:v3'
       get_stt_service()
 
-  _, kwargs = mock_stt.call_args
-  assert kwargs['language'] == 'hi-IN'
+  _, call_kwargs = mock_stt.call_args
+  assert 'language' not in call_kwargs
+  assert 'model' not in call_kwargs
+
+  _, settings_kwargs = mock_stt.Settings.call_args
+  assert settings_kwargs['language'] == 'hi-IN'
+  assert settings_kwargs['model'] == 'saaras:v3'
 
 
 def test_tts_service_configures_language_via_settings():
@@ -39,6 +44,6 @@ def test_stt_and_tts_use_same_configured_language():
     get_stt_service()
     get_tts_service()
 
-  stt_lang = mock_stt.call_args.kwargs['language']
+  stt_lang = mock_stt.Settings.call_args.kwargs['language']
   tts_lang = mock_tts.Settings.call_args.kwargs['language']
   assert stt_lang == tts_lang == 'hi-IN'

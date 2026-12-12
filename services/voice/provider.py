@@ -12,7 +12,11 @@ def _voice_language():
 def get_stt_service():
   from pipecat.services.sarvam.stt import SarvamSTTService
 
-  return SarvamSTTService(api_key=settings.SARVAM_API_KEY, model=settings.STT_MODEL, language=_voice_language(), mode='transcribe')
+  return SarvamSTTService(
+    api_key=settings.SARVAM_API_KEY,
+    mode='transcribe',
+    settings=SarvamSTTService.Settings(model=settings.STT_MODEL, language=_voice_language()),
+  )
 
 
 def get_tts_service():
